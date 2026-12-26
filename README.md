@@ -124,4 +124,5 @@ Quick tunnels are not shared: each machine runs its own, with its own random hos
   a client needs docker or podman for its first `cfproxy ssh`. It works with docker compose, podman-compose and rootless
   podman (it picks whichever it finds; `CFPROXY_COMPOSE` forces one). In rootless podman the container's `root` is your
   user, so the files cfproxy writes stay yours, and `install`/`apply` enable `podman-restart.service` and linger, since
-  podman ignores `restart: unless-stopped` across reboots otherwise.
+  podman ignores `restart: unless-stopped` across reboots otherwise. Where that service only starts `restart: always`
+  containers (podman 5.4, for one), they also add a drop-in that starts all your `unless-stopped` containers at boot.

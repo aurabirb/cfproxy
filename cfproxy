@@ -40,6 +40,19 @@ survive_reboot() {
   systemctl --user is-enabled -q podman-restart.service 2>/dev/null ||
     systemctl --user enable -q podman-restart.service ||
     echo "cfproxy: could not enable podman-restart.service; the tunnel will not come back after a reboot" >&2
+  # Older podman (5.4 on Debian 13) starts only `restart: always` containers there: have it start ours too.
+  unit=$(systemctl --user cat podman-restart.service 2>/dev/null)
+  case "$unit" in
+    '' | *should-start-on-boot* | *restart-policy=unless-stopped*) ;;
+    *)
+      dropin="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/podman-restart.service.d"
+      mkdir -p "$dropin" && cat >"$dropin/unless-stopped.conf" <<'EOF' && systemctl --user daemon-reload ||
+# Written by cfproxy: this podman only starts restart-policy=always at boot; cfproxy's containers use unless-stopped.
+[Service]
+ExecStart=/usr/bin/podman $LOGGING start --all --filter restart-policy=unless-stopped
+EOF
+        echo "cfproxy: could not extend podman-restart.service; the tunnel will not come back after a reboot" >&2 ;;
+  esac
   me=$(id -un)
   [ "$(loginctl show-user "$me" -p Linger --value 2>/dev/null)" = yes ] || loginctl enable-linger "$me" 2>/dev/null || {
     echo "cfproxy: enabling linger needs root, running: sudo loginctl enable-linger $me" >&2
